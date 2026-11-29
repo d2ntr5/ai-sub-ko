@@ -72,6 +72,8 @@
     trackSeen: null,
     videoKey: '',
     ytLive: false,
+    ytOtherLang: '',          // YouTube 자막(CC)이 영어가 아닌 언어면 그 언어 (번역하지 않고 안내)
+    ytMainSeen: false,        // yt-main.js(MAIN world)에서 메시지를 받았는지 (진단)
     koHuman: false,
     skipAsr: false,
     ytReloaded: false,        // 이 영상에서 자막 트랙 다시 켜기를 이미 했는지
@@ -699,7 +701,8 @@
   }
 
   window.addEventListener('message', e => {
-    if (e.source !== window || !e.data || typeof e.data.__aisubko !== 'string') return;
+    if (e.origin !== location.origin || !e.data || typeof e.data.__aisubko !== 'string') return; // Safari: e.source 비교는 맞지 않을 수 있음
+    if (['timedtext', 'tracks', 'untranslated'].includes(e.data.__aisubko)) S.ytMainSeen = true;
     // yt-main.js(YouTube 에서만 도는 MAIN world)가 보내는 것. 다른 사이트에서는 그 페이지 스크립트가 가짜 자막을 넣어
     // 사용자 키로 번역 요청을 일으킬 수 있으므로 받지 않는다 (1.0.27)
     if (S.site?.id !== 'youtube' || !/(^|\.)youtube\.com$/.test(location.hostname)) return;
@@ -711,8 +714,10 @@
   function onTimedtext(url, body) {
     checkVideoChange(); // 새 영상의 자막이 주소 바뀜보다 먼저 와도 지워지지 않게
     const info = VOD.timedtextInfo(url);
-    if (!info || !info.english || S.ytLive) return;
-    if (info.videoId && info.videoId !== ytVideoId()) return;
+    if (!info || (info.videoId && info.videoId !== ytVideoId())) return;
+    if (!info.english) { if (!/^ko\b/i.test(info.lang)) otherLang(info.lang); return; }
+    otherLang('');
+    if (S.ytLive) return;
     if (info.asr && !S.cfg.ytAsr) {
       S.skipAsr = true;
       if (S.enabled) { setLines('', '', ''); showMsg('자동 생성 영어 자막은 번역하지 않게 해 두었어요 · <u data-options="1">설정 열기</u>', 6000); }
@@ -723,8 +728,19 @@
     if (cues.length) startVod(`yt:${info.videoId}:${info.lang}:${info.asr ? 'asr' : 'std'}`, cues);
   }
 
+  /** YouTube 자막(CC)이 영어가 아닌 언어(사람이 만든 · 자동 번역 아님)로 켜져 있으면 그 글을 영어로 보고 번역하지 않는다 (Safari 시험: 스페인어) */
+  function otherLang(lang) {
+    if ((S.ytOtherLang || '') === (lang || '')) return;
+    S.ytOtherLang = lang || '';
+    if (!lang) return;
+    S.seg = new SEG.Segmenter();
+    setLines('', '', '');
+    if (S.enabled) showMsg(`지금 자막(CC)이 영어가 아니에요 (${esc(lang)}) · 이 확장은 영어 자막을 번역해요. 플레이어 톱니 › 자막 › <b>영어</b>를 골라 주세요`, 10000, true);
+  }
+
   function onTracks(d) {
     if (!d || (d.videoId && d.videoId !== ytVideoId())) return;
+    if (d.cur?.lang && !d.cur.tlang) otherLang(/^(en|ko)\b/i.test(d.cur.lang) ? '' : d.cur.lang);
     S.ytLive = !!d.live;
     S.ytTitle = `${d.title || ''} ${d.channel || ''}`;
     updatePacks();
@@ -771,7 +787,7 @@
     if (key === S.videoKey) return;
     S.videoKey = key;
     S.vod = null; S.mode = 'live'; S.vodShown = -1; S.trackSeen = null;
-    S.koHuman = false; S.skipAsr = false; S.ytLive = false; S.ytTitle = ''; S.ytReloaded = false;
+    S.koHuman = false; S.skipAsr = false; S.ytOtherLang = ''; S.ytLive = false; S.ytTitle = ''; S.ytReloaded = false;
     S.warned = false; S.lastSeenAt = 0; S.enabledAt = Date.now(); S.listenAsked = false;
     if (!S.listen) S.history = [];
     S.seg = new SEG.Segmenter();
@@ -877,7 +893,7 @@
     if (S.listen) { listenTick(); return; } // 음성 번역 중에는 사이트 자막을 읽지 않는다
     if (S.enabled) placeBtn(); // 한국어 자막을 보여 주는 중·자동 생성 자막 건너뜀일 때도 버튼은 상단 바 옆에
     if (S.enabled && S.siteOn && S.cfg.listenWhen === 'always' && !S.listenAsked) suggestListen();
-    if (!S.enabled || !S.siteOn || S.koHuman || S.skipAsr || S.picking) return;
+    if (!S.enabled || !S.siteOn || S.koHuman || S.skipAsr || S.ytOtherLang || S.picking) return;
     const why = aiPause();
     if (why === 'hidden') return; // 안 보이는 탭: 자막을 읽지도 번역하지도 않음 (볼 사람이 없음)
     noteIdle(why);
@@ -1212,6 +1228,7 @@
         avgMs: avg,
         fails: S.fails,
         mode: S.mode,
+        youtube: S.site?.id === 'youtube', ytLive: !!S.ytLive, ytMain: !!S.ytMainSeen, ytOther: S.ytOtherLang || '',
         vod: S.vod ? { n: S.vod.cues.length, done: S.vod.tr.filter(Boolean).length, finished: S.vod.done } : null,
         packs: S.packs,
         koHuman: S.koHuman,
@@ -1262,7 +1279,7 @@
       enabled: S.enabled, engine: shownEngine(), listen: S.listen ? S.listen.lang || true : false, listenNoText: !!S.listen?.noText,
       blocks: Object.fromEntries(Object.entries(S.block).filter(([, b]) => Date.now() < b.until).map(([e, b]) => [e, b.code])),
       frame: window === top ? 'top' : 'iframe', site: S.site?.id || '', videos: allVideos().length,
-      source: S.source, picked: S.pickSel, mode: S.mode, vod: S.vod ? S.vod.cues.length : 0, packs: S.packs,
+      source: S.source, picked: S.pickSel, mode: S.mode, vod: S.vod ? S.vod.cues.length : 0, packs: S.packs, ytMain: !!S.ytMainSeen, ytOther: S.ytOtherLang || '', ytLive: !!S.ytLive,
       shadowHosts: [...document.querySelectorAll('*')].filter(e => e.shadowRoot).slice(0, 10).map(e => e.tagName.toLowerCase()),
       elements: els, tracks
     };

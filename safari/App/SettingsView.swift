@@ -3,12 +3,13 @@ import SwiftUI
 import Translation
 
 struct SettingsView: View {
+    @ObservedObject private var router = Router.shared
     var body: some View {
-        TabView {
-            EngineTab().tabItem { Label("엔진", systemImage: "gearshape") }
-            SitesTab().tabItem { Label("사이트", systemImage: "globe") }
-            GlossaryTab().tabItem { Label("용어집", systemImage: "list.bullet") }
-            AboutTab().tabItem { Label("정보", systemImage: "info.circle") }
+        TabView(selection: $router.settingsTab) {
+            EngineTab().tabItem { Label("엔진", systemImage: "gearshape") }.tag("engine")
+            SitesTab().tabItem { Label("사이트", systemImage: "globe") }.tag("sites")
+            GlossaryTab().tabItem { Label("용어집", systemImage: "list.bullet") }.tag("glossary")
+            AboutTab().tabItem { Label("정보", systemImage: "info.circle") }.tag("about")
         }
         .frame(width: 560)
     }

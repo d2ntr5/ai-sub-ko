@@ -53,7 +53,10 @@
     try { pr = player?.getPlayerResponse?.(); } catch { pr = null; }
     if (!pr) return;
     const list = pr.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+    let cur = null;
+    try { cur = player?.getOption?.('captions', 'track'); } catch { cur = null; }
     post('tracks', {
+      cur: cur?.languageCode ? { lang: cur.languageCode, kind: cur.kind || '', tlang: cur.translationLanguage?.languageCode || '' } : null,
       videoId: pr.videoDetails?.videoId || '',
       title: pr.videoDetails?.title || '',
       channel: pr.videoDetails?.author || '',
@@ -91,7 +94,8 @@
 
   document.addEventListener('yt-navigate-finish', () => setTimeout(sendTracks, 800));
   window.addEventListener('message', e => {
-    if (e.source !== window || !e.data || typeof e.data.__aisubko !== 'string') return;
+    // e.source 검사는 Safari 에서 콘텐츠 스크립트가 보낸 메시지를 버릴 수 있어 출처로만 본다 (같은 페이지 스크립트는 어차피 보낼 수 있음)
+    if (e.origin !== location.origin || !e.data || typeof e.data.__aisubko !== 'string') return;
     if (e.data.__aisubko === 'get-tracks') {
       sendTracks();
       for (const r of recent) post('timedtext', r);
