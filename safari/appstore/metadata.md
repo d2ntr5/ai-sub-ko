@@ -52,7 +52,7 @@ This app contains a Safari web extension that shows Korean subtitles over videos
 
 How to review without any API key — this key-free demo needs macOS 26 or later (on-device translation without a window uses TranslationSession(installedSource:target:), available from macOS 26; on macOS 15–25 the app still works with the user's own Claude or Gemini key):
 1. Open the app and click "Safari에서 켜기" (Turn on in Safari), then enable "AI 자막 번역" in Safari Settings > Extensions.
-2. In Safari, open https://www.youtube.com/watch?v=UF8uR6Z6KLc (it has English captions; the Help window has a "데모 영상 열기" link).
+2. In Safari, open https://www.youtube.com/watch?v=UF8uR6Z6KLc (it has English captions; the Help window has a "Safari에서 데모 영상 열기" button).
 3. Turn on the player's captions (CC, English). Click the toolbar button "KO" and allow access to youtube.com when Safari asks.
 4. Press Option-K (or use the popup's switch). The button over the video shows "AI 번역·맥" and Korean subtitles appear. This uses Apple's Translation framework on device; no key or account is needed.
 
