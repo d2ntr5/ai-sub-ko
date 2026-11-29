@@ -63,6 +63,14 @@ struct MainView: View {
         .padding(.horizontal, 20).padding(.vertical, 18)
         .frame(width: 520)
         .onAppear { st.refresh() }
+        // Safari 설정에서 켜고 끄는 것을 창을 누르지 않아도 바로 보이게: 창이 떠 있는 동안 1.5초마다 다시 읽음
+        // (전에는 앱이 앞으로 올 때만 읽어 사용자가 창을 눌러야 바뀜 — 사용자 2026-11-29)
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                if !Snapshot.active { st.refresh() }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in st.refresh() }
         .onChange(of: router.wantSettings) { openSettings() }
     }
