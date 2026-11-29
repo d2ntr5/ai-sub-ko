@@ -41,6 +41,7 @@ struct MainView: View {
             StepLine(n: 1, state: st.enabled == true ? .done : .now, title: "Safari에서 확장 켜기",
                      detail: st.enabled == true ? "켜짐 ✓ · Safari 설정 › 확장에서 언제든 끌 수 있어요" : "Safari 설정 › 확장에서 「AI 자막 번역」을 체크해 주세요") {
                 if st.enabled != true { Button("Safari에서 켜기") { showSafariSettings() }.buttonStyle(.borderedProminent) }
+                else { Button("Safari 설정 열기") { showSafariSettings() } }  // 켠 뒤에도 끄기 · 확인용
             }
             StepLine(n: 2, state: st.enabled == true ? .now : .wait, title: "영상 사이트 허용",
                      detail: "YouTube · F1 TV 를 처음 열 때 Safari가 물어요 · 「이 웹사이트에서 항상 허용」을 눌러 주세요") {
