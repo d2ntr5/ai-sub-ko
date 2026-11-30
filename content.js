@@ -404,7 +404,7 @@
 
   // ===== 사이트 영어 자막 숨기기 (설정 hideOriginal). 읽기는 계속 =====
   function applyHideOriginal() {
-    const hide = S.enabled && S.siteOn && S.cfg.hideOriginal && !S.koHuman;
+    const hide = S.enabled && S.siteOn && S.cfg.hideOriginal && !S.koHuman && !S.ytOtherLang; // 번역하지 않는 자막(한국어 · 영어 아닌 CC)은 그대로 보이게
     document.documentElement.classList.toggle('f1ko-hide-original', hide);
     if (!pickStyle && S.pickSel) { pickStyle = document.createElement('style'); document.documentElement.appendChild(pickStyle); }
     if (pickStyle) pickStyle.textContent = hide && S.pickSel ? `${S.pickSel} { opacity: 0 !important; }` : '';
@@ -731,25 +731,31 @@
     S.ytOtherLang = lang || '';
     S.seg = new SEG.Segmenter();
     setLines('', '', '');
+    applyHideOriginal(); // 번역하지 않는 동안은 그 언어 자막이 보이게 (재시험 2026-11-30: 스페인어 자막까지 숨김)
     if (!lang) { S.lastSeenAt = Date.now(); S.warned = false; return; } // 영어로 돌아옴: 「자막이 안 보여요」를 바로 띄우지 않게
-    if (S.enabled && !S.koHuman) {
-      showMsg(S.ytHasEn ? `지금 자막(CC)이 영어가 아니에요 (${esc(lang)}) · 이 확장은 영어 자막을 번역해요. 플레이어 톱니 › 자막 › <b>영어</b>를 골라 주세요`
-        : `지금 자막(CC)이 영어가 아니에요 (${esc(lang)}) · 이 영상에는 영어 자막이 없어서 번역하지 않아요`, 10000, true);
-    }
+    if (S.enabled && !S.koHuman) showMsg(otherLangText(lang), 10000, true);
+  }
+
+  function otherLangText(lang) {
+    return S.ytHasEn ? `지금 자막(CC)이 영어가 아니에요 (${esc(lang)}) · 이 확장은 영어 자막을 번역해요. 플레이어 톱니 › 자막 › <b>영어</b>를 골라 주세요`
+      : `지금 자막(CC)이 영어가 아니에요 (${esc(lang)}) · 이 영상에는 영어 자막이 없어서 번역하지 않아요`;
   }
 
   function onTracks(d) {
     if (!d || (d.videoId && d.videoId !== ytVideoId())) return;
-    if (d.cur) onCurTrack(d.cur);
     S.ytLive = !!d.live;
     S.ytTitle = `${d.title || ''} ${d.channel || ''}`;
     updatePacks();
     const tracks = Array.isArray(d.tracks) ? d.tracks : [];
     S.ytHasEn = tracks.some(t => /^en\b/i.test(t.lang || ''));
+    if (d.cur) onCurTrack(d.cur); // 영어 트랙이 있는지 안 뒤에 (안내 문구가 그에 따라 다름)
     const ko = tracks.find(t => /^ko\b/i.test(t.lang || '') && t.kind !== 'asr');
     const wasKo = S.koHuman;
     S.koHuman = !!(ko && S.cfg.ytPreferKo);
+    S.koLang = ko?.lang || 'ko';
     if (S.koHuman && S.enabled) {
+      // 광고 중에 바꾸면 광고 플레이어에만 걸리고 본편은 영어 그대로 → 광고가 끝나면 한 번 더 (재시험 2026-11-30)
+      if (document.querySelector('#movie_player.ad-showing')) S.koAfterAd = true;
       window.postMessage({ __aisubko: 'set-track', lang: ko.lang }, location.origin);
       setLines('', '', '');
       if (!wasKo) showMsg('사람이 만든 한국어 자막이 있어서 그걸 보여 드릴게요 · 번역하지 않아요', 5000);
@@ -757,8 +763,9 @@
     applyHideOriginal();
     if (S.enabled && !S.koHuman && !tracks.some(t => /^en\b/i.test(t.lang || ''))) {
       S.warned = true;
-      const lead = '이 영상에는 영어 자막이 없어요. 자막(CC)에 영어나 ‘영어 (자동 생성)’ 이 생기면 바로 시작할게요';
-      showMsg(lead, 8000);
+      const lead = S.ytOtherLang ? otherLangText(S.ytOtherLang) // 영어 아닌 CC 안내를 덮지 않게
+        : '이 영상에는 영어 자막이 없어요. 자막(CC)에 영어나 ‘영어 (자동 생성)’ 이 생기면 바로 시작할게요';
+      if (!S.ytOtherLang) showMsg(lead, 8000);
       // 1.0.31: 여기서 warned 를 세워 10초 뒤 음성 번역 안내가 영영 안 뜨던 문제 (자막 없는 YouTube 라이브 뉴스 — 사용자 문의)
       if (S.cfg.listenWhen === 'auto' && !S.listenAsked && !S.listen) suggestListen(lead);
     }
@@ -788,7 +795,7 @@
     if (key === S.videoKey) return;
     S.videoKey = key;
     S.vod = null; S.mode = 'live'; S.vodShown = -1; S.trackSeen = null;
-    S.koHuman = false; S.skipAsr = false; S.ytOtherLang = ''; S.ytHasEn = true; S.ytLive = false; S.ytTitle = ''; S.ytReloaded = false;
+    S.koHuman = false; S.koAfterAd = false; S.skipAsr = false; S.ytOtherLang = ''; S.ytHasEn = true; S.ytLive = false; S.ytTitle = ''; S.ytReloaded = false;
     S.warned = false; S.lastSeenAt = 0; S.enabledAt = Date.now(); S.listenAsked = false;
     if (!S.listen) S.history = [];
     S.seg = new SEG.Segmenter();
@@ -894,6 +901,10 @@
     if (S.listen) { listenTick(); return; } // 음성 번역 중에는 사이트 자막을 읽지 않는다
     if (S.enabled) placeBtn(); // 한국어 자막을 보여 주는 중·자동 생성 자막 건너뜀일 때도 버튼은 상단 바 옆에
     if (S.enabled && S.siteOn && S.cfg.listenWhen === 'always' && !S.listenAsked) suggestListen();
+    if (S.koHuman && S.enabled && S.site?.id === 'youtube') {
+      if (document.querySelector('#movie_player.ad-showing')) S.koAfterAd = true;
+      else if (S.koAfterAd) { S.koAfterAd = false; window.postMessage({ __aisubko: 'set-track', lang: S.koLang || 'ko' }, location.origin); }
+    }
     if (!S.enabled || !S.siteOn || S.koHuman || S.skipAsr || S.picking) return;
     if (S.ytOtherLang) { keepYtOriginal(); return; } // 영어가 아닌 CC: 읽지 않고, 트랙이 바뀌는지만 1초마다 확인
     const why = aiPause();
