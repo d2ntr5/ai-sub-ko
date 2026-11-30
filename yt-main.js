@@ -47,6 +47,13 @@
     return origSend.apply(this, arguments);
   };
 
+  /** 지금 켜진 자막 트랙 (언어 · 자동 생성 · 자동 번역 언어). 꺼져 있으면 null */
+  function curTrack(player = document.getElementById('movie_player')) {
+    let t = null;
+    try { t = player?.getOption?.('captions', 'track'); } catch { t = null; }
+    return t?.languageCode ? { lang: t.languageCode, kind: t.kind || '', tlang: t.translationLanguage?.languageCode || '' } : null;
+  }
+
   function sendTracks() {
     const player = document.getElementById('movie_player');
     let pr = null;
@@ -54,6 +61,7 @@
     if (!pr) return;
     const list = pr.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
     post('tracks', {
+      cur: curTrack(player),
       videoId: pr.videoDetails?.videoId || '',
       title: pr.videoDetails?.title || '',
       channel: pr.videoDetails?.author || '',
@@ -96,7 +104,7 @@
       sendTracks();
       for (const r of recent) post('timedtext', r);
     }
-    if (e.data.__aisubko === 'keep-original') keepOriginal();
+    if (e.data.__aisubko === 'keep-original') { keepOriginal(); post('cur-track', { cur: curTrack() }); } // 사용자가 CC 언어를 바꾸면 1초 안에 알게
     if (e.data.__aisubko === 'reload-captions') reloadCaptions(String(e.data.videoId || ''));
     if (e.data.__aisubko === 'set-track') {
       const player = document.getElementById('movie_player');

@@ -7,7 +7,7 @@ import { classify, HARD, SOFT, MESSAGES, describe, eul } from '../lib/errors.js'
 import { addUsage, costUsd, cacheHitRate, sumDays, pruneDays, overCap, dayKey, nextMidnight, emptyDay, ptDayKey, nextPtMidnight, liteRemaining, shortWhen } from '../lib/cost.js';
 import { Segmenter, pushHistory, isContinuation, endsSentence, clean, isKorean } from '../lib/segment.js';
 import { siteFor, siteEnabled, autoPacks, packsFor, originPattern, hostFromInput } from '../lib/sites.js';
-import { parseJson3, timedtextInfo, cuesFromTrack, activeAt, batchRanges, orderFrom, vodKey, pruneVodCache } from '../lib/vod.js';
+import { parseJson3, timedtextInfo, cuesFromTrack, activeAt, batchRanges, orderFrom, vodKey, pruneVodCache, trackKind } from '../lib/vod.js';
 import { buildBatchSystem, buildBatchBody, buildBatchUser, parseBatch, classifyGemini, pickGeminiModels, geminiUsage } from '../lib/gemini.js';
 import { exportPacks, toJSON, toCSV, parseCSV, parseImport, previewImport, applyImport, exportFileName, packIdFromName } from '../lib/glossary-io.js';
 
@@ -462,4 +462,14 @@ test('콘텐츠 스크립트용 lib 는 하위 import 가 없다 (use_dynamic_ur
   const E = await import('../lib/errors.js');
   const S = await import('../lib/settings.js');
   assert.deepEqual(E.ENGINE_NAMES, S.ENGINE_NAMES);
+});
+
+test('trackKind: 지금 YouTube CC 가 영어 · 한국어 · 다른 언어 · 모름 (1.0.33, 일본어 CC 를 영어로 보고 번역하던 버그)', () => {
+  assert.equal(trackKind({ lang: 'en' }), 'en');
+  assert.equal(trackKind({ lang: 'en-US', kind: 'asr' }), 'en');
+  assert.equal(trackKind({ lang: 'ko' }), 'ko');
+  assert.equal(trackKind({ lang: 'ja' }), 'other');
+  assert.equal(trackKind({ lang: 'es', kind: 'asr' }), 'other');
+  assert.equal(trackKind({ lang: 'en', tlang: 'ko' }), null); // 자동 번역은 확장이 원래 트랙으로 돌림
+  assert.equal(trackKind(null), null);
 });
