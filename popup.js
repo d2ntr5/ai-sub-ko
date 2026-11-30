@@ -209,9 +209,11 @@ async function refreshStatus() {
     dotGl.className = 'dot'; $('glText').textContent = '용어집: 사이트·제목을 보고 골라요';
     return;
   }
-  const kind = st.mode === 'vod' ? '일반 영상' : '라이브';
+  // YouTube 는 플레이어가 라이브라고 알려 준 것만 라이브로 (자막 전체를 못 받은 일반 영상을 라이브로 보이던 것, 1.0.33)
+  const kind = st.mode === 'vod' ? '일반 영상' : st.youtube && !st.ytLive ? '영상' : '라이브';
   $('where').textContent = !st.siteOn ? `${st.site} — 이 사이트는 꺼 두었어요` : `지금 탭: ${st.site} ${kind}${st.enabled ? '' : ' · 꺼짐'}`;
   if (st.koHuman) { dotSrc.className = 'dot ok'; $('srcText').innerHTML = '<b>사람이 만든 한국어 자막</b> · 번역 안 함'; }
+  else if (st.ytOther) { dotSrc.className = 'dot warn'; $('srcText').innerHTML = `<b>영어가 아닌 자막 (${esc(st.ytOther)})</b> · 번역하지 않아요 · 플레이어 톱니 › 자막 › 영어`; }
   else if (st.skipAsr) { dotSrc.className = 'dot warn'; $('srcText').innerHTML = '<b>자동 생성 자막</b> · 번역하지 않게 해 둠'; }
   else if (!st.enabled) { dotSrc.className = 'dot'; $('srcText').textContent = '켜면 영어 자막을 찾아요'; }
   else if (st.ad) { dotSrc.className = 'dot'; $('srcText').textContent = 'YouTube 광고 중 · 끝나면 자막을 찾아요'; }
