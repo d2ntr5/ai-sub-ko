@@ -730,6 +730,9 @@
     if ((S.ytOtherLang || '') === (lang || '')) return;
     S.ytOtherLang = lang || '';
     S.seg = new SEG.Segmenter();
+    // 이미 보낸 번역(영상이 열릴 때 잠깐 보인 앞 트랙 글 등)이 늦게 와서 화면에 남지 않게 버린다 (재시험 2026-11-30: 50초 넘게 남음)
+    clearTimeout(S.timer);
+    S.seq += 1; S.shownSeq = S.seq;
     setLines('', '', '');
     applyHideOriginal(); // 번역하지 않는 동안은 그 언어 자막이 보이게 (재시험 2026-11-30: 스페인어 자막까지 숨김)
     if (!lang) { S.lastSeenAt = Date.now(); S.warned = false; return; } // 영어로 돌아옴: 「자막이 안 보여요」를 바로 띄우지 않게
@@ -959,6 +962,7 @@
       S.history = SEG.pushHistory(S.history, src);
       if (out == null) return;
       if (ordered ? my < S.shownSeq || !S.listen : my !== S.seq) return; // 더 새 자막이 이미 요청됨, 또는 자막 멈춤
+      if (S.ytOtherLang && !S.listen) return; // 그사이 영어가 아닌 CC 로 판정됨
       S.shownSeq = my;
       log(src, '→', out);
       render(src, out);
